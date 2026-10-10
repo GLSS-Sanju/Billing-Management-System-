@@ -7,6 +7,7 @@ Stack: Flask (Python) + SQLite + vanilla HTML/CSS/JS
 import os
 import json
 from datetime import date, datetime
+# pyrefly: ignore [missing-import]
 from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, Response
 
 import database as db
@@ -437,6 +438,11 @@ def invoice_print(invoice_id):
     return render_template("invoice_print.html", client=client, **data)
 
 
+@app.route("/favicon.ico")
+def favicon():
+    return "", 204
+
+
 # ---------------------------------------------------------------------------
 # Settings & System Reset
 # ---------------------------------------------------------------------------
@@ -596,7 +602,13 @@ def api_calc_totals():
     return jsonify(totals)
 
 
-if __name__ == "__main__":
+# Auto-initialize database on startup (for Vercel serverless / WSGI deployment)
+try:
     db.init_db()
+except Exception as e:
+    print("Database initialization note:", e)
+
+
+if __name__ == "__main__":
     app.run(debug=True, port=5050)
 
