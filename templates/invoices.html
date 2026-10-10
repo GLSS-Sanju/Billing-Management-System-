@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Invoices{% endblock %}
+{% block page_title %}Invoices{% endblock %}
+
+{% block content %}
+<div class="panel">
+  <div class="panel-header">
+    <h2>All Invoices</h2>
+    <a href="{{ url_for('invoice_new') }}" class="btn btn-primary">+ New Invoice</a>
+  </div>
+
+  <form class="filter-bar" method="get">
+    <input type="text" name="q" placeholder="Search invoice # or client..." value="{{ q }}">
+    <select name="status" onchange="this.form.submit()">
+      <option value="" {{ 'selected' if not status }}>All statuses</option>
+      <option value="draft" {{ 'selected' if status == 'draft' }}>Draft</option>
+      <option value="sent" {{ 'selected' if status == 'sent' }}>Sent</option>
+      <option value="paid" {{ 'selected' if status == 'paid' }}>Paid</option>
+      <option value="overdue" {{ 'selected' if status == 'overdue' }}>Overdue</option>
+      <option value="cancelled" {{ 'selected' if status == 'cancelled' }}>Cancelled</option>
+    </select>
+    <button type="submit" class="btn btn-ghost">Filter</button>
+  </form>
+
+  {% if invoices %}
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Invoice #</th>
+        <th>Client</th>
+        <th>Issue Date</th>
+        <th>Due Date</th>
+        <th>Total</th>
+        <th>Paid</th>
+        <th>Balance</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in invoices %}
+      <tr class="row-clickable" onclick="window.location='{{ url_for('invoice_detail', invoice_id=r.invoice.id) }}'">
+        <td class="mono">{{ r.invoice.invoice_number }}</td>
+        <td>{{ r.invoice.client_name }}</td>
+        <td>{{ r.invoice.issue_date }}</td>
+        <td>{{ r.invoice.due_date }}</td>
+        <td class="mono">{{ currency_symbol }}{{ "%.2f"|format(r.totals.total) }}</td>
+        <td class="mono">{{ currency_symbol }}{{ "%.2f"|format(r.paid) }}</td>
+        <td class="mono">{{ currency_symbol }}{{ "%.2f"|format(r.balance) }}</td>
+        <td><span class="badge badge-{{ r.invoice.status }}">{{ r.invoice.status }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty-state">No invoices match. <a href="{{ url_for('invoice_new') }}">Create one</a>.</p>
+  {% endif %}
+</div>
+{% endblock %}

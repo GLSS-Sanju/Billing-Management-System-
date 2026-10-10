@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Clients{% endblock %}
+{% block page_title %}Clients{% endblock %}
+
+{% block content %}
+<div class="panel">
+  <div class="panel-header">
+    <h2>All Clients</h2>
+    <a href="{{ url_for('client_new') }}" class="btn btn-primary">+ Add Client</a>
+  </div>
+
+  <form class="filter-bar" method="get">
+    <input type="text" name="q" placeholder="Search by name or email..." value="{{ q }}">
+    <button type="submit" class="btn btn-ghost">Search</button>
+  </form>
+
+  {% if clients %}
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Email</th>
+        <th>Phone</th>
+        <th>Invoices</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in clients %}
+      <tr>
+        <td>{{ row.client.name }}</td>
+        <td>{{ row.client.email }}</td>
+        <td>{{ row.client.phone }}</td>
+        <td class="mono">{{ row.invoice_count }}</td>
+        <td class="row-actions">
+          <a href="{{ url_for('client_edit', client_id=row.client.id) }}" class="link">Edit</a>
+          <form method="post" action="{{ url_for('client_delete', client_id=row.client.id) }}"
+                onsubmit="return confirm('Remove {{ row.client.name }}?');" style="display:inline">
+            <button type="submit" class="link link-danger">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty-state">No clients yet. <a href="{{ url_for('client_new') }}">Add your first client</a>.</p>
+  {% endif %}
+</div>
+{% endblock %}

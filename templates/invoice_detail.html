@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}{{ invoice.invoice_number }}{% endblock %}
+{% block page_title %}{{ invoice.invoice_number }}{% endblock %}
+
+{% block content %}
+<div class="detail-grid">
+  <div class="panel">
+    <div class="panel-header">
+      <h2>Invoice {{ invoice.invoice_number }} <span class="badge badge-{{ invoice.status }}">{{ invoice.status }}</span></h2>
+      <div class="header-actions">
+        <a href="{{ url_for('invoice_print', invoice_id=invoice.id) }}" class="btn btn-ghost" target="_blank">Print / PDF</a>
+        <a href="{{ url_for('invoice_edit', invoice_id=invoice.id) }}" class="btn btn-ghost">Edit</a>
+      </div>
+    </div>
+
+    <div class="bill-meta">
+      <div>
+        <div class="label">Billed To</div>
+        <div class="value">{{ client.name }}</div>
+        {% if client.email %}<div class="muted">{{ client.email }}</div>{% endif %}
+        {% if client.phone %}<div class="muted">{{ client.phone }}</div>{% endif %}
+        {% if client.address %}<div class="muted">{{ client.address }}</div>{% endif %}
+      </div>
+      <div>
+        <div class="label">Issue Date</div>
+        <div class="value">{{ invoice.issue_date }}</div>
+        <div class="label" style="margin-top:.6rem;">Due Date</div>
+        <div class="value">{{ invoice.due_date }}</div>
+      </div>
+    </div>
+
+    <table class="table">
+      <thead>
+        <tr><th>Description</th><th class="col-num">Qty</th><th class="col-num">Unit Price</th><th class="col-num">Line Total</th></tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <td>{{ item.description }}</td>
+          <td class="col-num">{{ item.quantity }}</td>
+          <td class="col-num mono">{{ currency_symbol }}{{ "%.2f"|format(item.unit_price) }}</td>
+          <td class="col-num mono">{{ currency_symbol }}{{ "%.2f"|format(item.quantity * item.unit_price) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="totals-preview" style="margin-left:auto; max-width:320px;">
+      <div><span>Subtotal</span><span class="mono">{{ currency_symbol }}{{ "%.2f"|format(totals.subtotal) }}</span></div>
+      <div><span>Discount</span><span class="mono">-{{ currency_symbol }}{{ "%.2f"|format(totals.discount) }}</span></div>
+      <div><span>Tax ({{ invoice.tax_rate }}%)</span><span class="mono">{{ currency_symbol }}{{ "%.2f"|format(totals.tax_amount) }}</span></div>
+      <div class="total-row"><span>Total</span><span class="mono">{{ currency_symbol }}{{ "%.2f"|format(totals.total) }}</span></div>
+      <div><span>Paid</span><span class="mono">{{ currency_symbol }}{{ "%.2f"|format(paid) }}</span></div>
+      <div class="total-row {{ 'balance-clear' if balance <= 0 else 'balance-due' }}">
+        <span>Balance Due</span><span class="mono">{{ currency_symbol }}{{ "%.2f"|format(balance) }}</span>
+      </div>
+    </div>
+
+    {% if invoice.notes %}
+    <div class="notes-block">
+      <div class="label">Notes</div>
+      <p>{{ invoice.notes }}</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="side-column">
+    <div class="panel">
+      <h3 class="section-heading">Status</h3>
+      <form method="post" action="{{ url_for('invoice_update_status', invoice_id=invoice.id) }}" class="form">
+        <select name="status" onchange="this.form.submit()">
+          {% for s in ['draft', 'sent', 'paid', 'overdue', 'cancelled'] %}
+          <option value="{{ s }}" {{ 'selected' if invoice.status == s }}>{{ s|capitalize }}</option>
+          {% endfor %}
+        </select>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h3 class="section-heading">Record Payment</h3>
+      <form method="post" action="{{ url_for('invoice_add_payment', invoice_id=invoice.id) }}" class="form">
+        <label>Amount
+          <input type="number" step="0.01" min="0.01" name="amount" required max="{{ balance if balance > 0 else '' }}">
+        </label>
+        <label>Date
+          <input type="date" name="payment_date" value="{{ today }}">
+        </label>
+        <label>Method
+          <select name="method">
+            <option value="cash">Cash</option>
+            <option value="bank_transfer">Bank Transfer</option>
+            <option value="upi">UPI</option>
+            <option value="card">Card</option>
+            <option value="cheque">Cheque</option>
+          </select>
+        </label>
+        <label>Note
+          <input type="text" name="note" placeholder="Optional">
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">Add Payment</button>
+      </form>
+
+      {% if payments %}
+      <table class="table table-compact" style="margin-top:1rem;">
+        <thead><tr><th>Date</th><th>Method</th><th class="col-num">Amount</th></tr></thead>
+        <tbody>
+          {% for p in payments %}
+          <tr>
+            <td>{{ p.payment_date }}</td>
+            <td>{{ p.method.replace('_', ' ')|capitalize }}</td>
+            <td class="col-num mono">{{ currency_symbol }}{{ "%.2f"|format(p.amount) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+    </div>
+
+    <div class="panel">
+      <h3 class="section-heading">Danger Zone</h3>
+      <form method="post" action="{{ url_for('invoice_delete', invoice_id=invoice.id) }}"
+            onsubmit="return confirm('Delete invoice {{ invoice.invoice_number }}? This cannot be undone.');">
+        <button type="submit" class="btn btn-danger btn-block">Delete Invoice</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

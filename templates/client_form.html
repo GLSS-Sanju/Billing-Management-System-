@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit Client' if client else 'Add Client' }}{% endblock %}
+{% block page_title %}{{ 'Edit Client' if client else 'Add Client' }}{% endblock %}
+
+{% block content %}
+<div class="panel panel-narrow">
+  <form method="post" class="form">
+    <label>Client / Business Name
+      <input type="text" name="name" required value="{{ client.name if client else '' }}">
+    </label>
+    <label>Email
+      <input type="email" name="email" value="{{ client.email if client else '' }}">
+    </label>
+    <label>Phone
+      <input type="text" name="phone" value="{{ client.phone if client else '' }}">
+    </label>
+    <label>Address
+      <textarea name="address" rows="3">{{ client.address if client else '' }}</textarea>
+    </label>
+    <div class="form-actions">
+      <a href="{{ url_for('clients_list') }}" class="btn btn-ghost">Cancel</a>
+      <button type="submit" class="btn btn-primary">{{ 'Save Changes' if client else 'Add Client' }}</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
