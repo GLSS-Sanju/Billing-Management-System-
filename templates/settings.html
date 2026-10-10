@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block page_title %}System Settings & Configuration{% endblock %}
+
+{% block content %}
+<div class="settings-container">
+  
+  <!-- Stat Summary Banner -->
+  <div class="stat-grid" style="margin-bottom: 24px;">
+    <div class="stat-card">
+      <div class="stat-label">Total Invoices</div>
+      <div class="stat-value">{{ stats.invoice_count }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Total Clients</div>
+      <div class="stat-value">{{ stats.client_count }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Payments Logged</div>
+      <div class="stat-value">{{ stats.payment_count }}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Database Size</div>
+      <div class="stat-value">{{ stats.db_size_kb }} KB</div>
+    </div>
+  </div>
+
+  <div class="grid-2" style="align-items: start; gap: 24px;">
+    
+    <!-- Company Profile & Invoice Defaults Form -->
+    <div class="panel">
+      <div class="panel-header">
+        <h2><span>&#127970;</span> Company Profile & Defaults</h2>
+      </div>
+      <form method="post" action="{{ url_for('settings_update_profile') }}" class="form">
+        
+        <div class="grid-2">
+          <label>Company / Business Name *
+            <input type="text" name="company_name" value="{{ profile.company_name }}" required>
+          </label>
+          <label>Tagline / Subtitle
+            <input type="text" name="tagline" value="{{ profile.tagline or '' }}" placeholder="Billing & Invoicing">
+          </label>
+        </div>
+
+        <div class="grid-2">
+          <label>Email Address
+            <input type="email" name="email" value="{{ profile.email or '' }}" placeholder="contact@company.com">
+          </label>
+          <label>Phone Number
+            <input type="text" name="phone" value="{{ profile.phone or '' }}" placeholder="+91 98765 43210">
+          </label>
+        </div>
+
+        <label>Business Address
+          <textarea name="address" rows="2" placeholder="Full business address for invoice headers">{{ profile.address or '' }}</textarea>
+        </label>
+
+        <h3 class="section-heading" style="margin-top: 16px;">Invoice Generation Defaults</h3>
+
+        <div class="grid-2">
+          <label>Primary Currency
+            <select name="currency">
+              {% for code, label in currencies %}
+              <option value="{{ code }}" {{ 'selected' if profile.currency == code }}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>Default Tax Rate (%)
+            <input type="number" step="0.01" min="0" name="default_tax_rate" value="{{ profile.default_tax_rate if profile.default_tax_rate is not none else 18 }}">
+          </label>
+        </div>
+
+        <div class="grid-2">
+          <label>Invoice Number Prefix
+            <input type="text" name="invoice_prefix" value="{{ profile.invoice_prefix or 'INV' }}" placeholder="INV" style="text-transform: uppercase;">
+          </label>
+        </div>
+
+        <label>Default Invoice Notes / Payment Terms
+          <textarea name="notes" rows="2" placeholder="Standard payment instructions or thank-you message">{{ profile.default_notes or '' }}</textarea>
+        </label>
+
+        <div class="form-actions" style="margin-top: 14px;">
+          <button type="submit" class="btn btn-primary">&#128190; Save Profile Settings</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Data Management & Danger Zone -->
+    <div style="display: flex; flex-direction: column; gap: 24px;">
+      
+      <!-- Backup & System Info Panel -->
+      <div class="panel">
+        <div class="panel-header">
+          <h2><span>&#128190;</span> Backup & System Tools</h2>
+        </div>
+        <p style="color: var(--text-muted); font-size: 13.5px; margin-top: 0;">
+          Export your complete billing system database including all clients, invoices, line items, and payment history into a JSON backup file.
+        </p>
+        <div style="margin-top: 16px;">
+          <a href="{{ url_for('settings_export_data') }}" class="btn btn-ghost btn-block" style="text-align: center;">
+            &#128229; Download Complete Data Backup (JSON)
+          </a>
+        </div>
+      </div>
+
+      <!-- Danger Zone Panel -->
+      <div class="panel" style="border-color: rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.03);">
+        <div class="panel-header">
+          <h2 style="color: #f87171;"><span>&#9888;</span> Danger Zone & Reset Tools</h2>
+        </div>
+        
+        <!-- Delete All Invoices Action -->
+        <div style="padding-bottom: 16px; border-bottom: 1px solid var(--border-soft); margin-bottom: 16px;">
+          <h4 style="margin: 0 0 6px; color: var(--silver-bright); font-size: 14.5px;">Delete All Invoices</h4>
+          <p style="color: var(--text-muted); font-size: 13px; margin: 0 0 12px;">
+            Permanently delete <strong>all invoices, line items, and payment logs</strong>. Client contact list will remain intact. Invoice numbering will reset to <code>{{ profile.invoice_prefix or 'INV' }}-0001</code>.
+          </p>
+          <form method="post" action="{{ url_for('settings_delete_all_invoices') }}" onsubmit="return confirmDeleteInvoices();">
+            <button type="submit" class="btn btn-danger btn-block">
+              &#128465; Delete All Invoices (Reset Invoices)
+            </button>
+          </form>
+        </div>
+
+        <!-- Reset Database Options -->
+        <div>
+          <h4 style="margin: 0 0 6px; color: var(--silver-bright); font-size: 14.5px;">Database Reset & Restore</h4>
+          <p style="color: var(--text-muted); font-size: 13px; margin: 0 0 12px;">
+            Reset the system database back to sample data or clear all records for a clean slate.
+          </p>
+          <div style="display: flex; gap: 10px; flex-direction: column;">
+            <form method="post" action="{{ url_for('settings_reset_database') }}" onsubmit="return confirmReseedData();">
+              <input type="hidden" name="action" value="reseed">
+              <button type="submit" class="btn btn-ghost btn-block" style="color: var(--warn); border-color: rgba(245, 158, 11, 0.4);">
+                &#128472; Reset Database to Sample Data
+              </button>
+            </form>
+
+            <form method="post" action="{{ url_for('settings_reset_database') }}" onsubmit="return confirmFactoryReset();">
+              <input type="hidden" name="action" value="clear_all">
+              <button type="submit" class="btn btn-danger btn-block">
+                &#9888; Factory Reset (Clear All Data)
+              </button>
+            </form>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function confirmDeleteInvoices() {
+  return confirm("⚠️ ARE YOU SURE?\n\nThis will PERMANENTLY delete ALL {{ stats.invoice_count }} invoices, item lists, and payment records.\n\nClients will not be deleted. This action cannot be undone!");
+}
+
+function confirmReseedData() {
+  return confirm("⚠️ RESET TO SAMPLE DATA?\n\nThis will clear current database records and re-populate default sample clients and invoices.");
+}
+
+function confirmFactoryReset() {
+  return confirm("🚨 FACTORY RESET WARNING!\n\nThis will permanently delete ALL clients, invoices, items, and payments from the system.\n\nAre you sure you want to completely clear all data?");
+}
+</script>
+{% endblock %}

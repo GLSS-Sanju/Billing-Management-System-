@@ -4,8 +4,10 @@ Invoice generation and record tracking for small business operations.
 
 Stack: Flask (Python) + SQLite + vanilla HTML/CSS/JS
 """
+import os
+import json
 from datetime import date, datetime
-from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
+from flask import Flask, render_template, request, redirect, url_for, flash, jsonify, Response
 
 import database as db
 
@@ -51,14 +53,19 @@ def refresh_overdue_statuses(conn):
 
 
 def next_invoice_number(conn):
+    profile = conn.execute("SELECT invoice_prefix FROM company_profile WHERE id = 1").fetchone()
+    prefix = "INV"
+    if profile and "invoice_prefix" in profile.keys() and profile["invoice_prefix"]:
+        prefix = profile["invoice_prefix"].strip()
     row = conn.execute("SELECT invoice_number FROM invoices ORDER BY id DESC LIMIT 1").fetchone()
     if not row:
-        return "INV-0001"
+        return f"{prefix}-0001"
     try:
-        n = int(row["invoice_number"].split("-")[-1]) + 1
+        parts = row["invoice_number"].split("-")
+        n = int(parts[-1]) + 1
     except (ValueError, IndexError):
         n = conn.execute("SELECT COUNT(*) AS c FROM invoices").fetchone()["c"] + 1
-    return f"INV-{n:04d}"
+    return f"{prefix}-{n:04d}"
 
 
 def invoice_with_totals(conn, invoice_row):
@@ -77,7 +84,17 @@ def invoice_with_totals(conn, invoice_row):
     }
 
 
-CURRENCY_SYMBOL = {"INR": "\u20b9", "USD": "$", "EUR": "\u20ac", "GBP": "\u00a3"}
+CURRENCY_SYMBOL = {
+    "INR": "\u20b9",
+    "USD": "$",
+    "EUR": "\u20ac",
+    "GBP": "\u00a3",
+    "AUD": "A$",
+    "CAD": "C$",
+    "SGD": "S$",
+    "AED": "AED ",
+    "JPY": "\u00a5",
+}
 
 
 @app.context_processor
@@ -421,6 +438,149 @@ def invoice_print(invoice_id):
 
 
 # ---------------------------------------------------------------------------
+# Settings & System Reset
+# ---------------------------------------------------------------------------
+
+@app.route("/settings")
+def settings():
+    conn = db.get_connection()
+    profile = conn.execute("SELECT * FROM company_profile WHERE id = 1").fetchone()
+    
+    invoice_count = conn.execute("SELECT COUNT(*) AS c FROM invoices").fetchone()["c"]
+    client_count = conn.execute("SELECT COUNT(*) AS c FROM clients").fetchone()["c"]
+    payment_count = conn.execute("SELECT COUNT(*) AS c FROM payments").fetchone()["c"]
+    items_count = conn.execute("SELECT COUNT(*) AS c FROM invoice_items").fetchone()["c"]
+
+    db_size_bytes = 0
+    if os.path.exists(db.DB_PATH):
+        db_size_bytes = os.path.getsize(db.DB_PATH)
+    db_size_kb = round(db_size_bytes / 1024, 2)
+
+    conn.close()
+
+    currencies = [
+        ("INR", "INR (₹) - Indian Rupee"),
+        ("USD", "USD ($) - US Dollar"),
+        ("EUR", "EUR (€) - Euro"),
+        ("GBP", "GBP (£) - British Pound"),
+        ("AUD", "AUD (A$) - Australian Dollar"),
+        ("CAD", "CAD (C$) - Canadian Dollar"),
+        ("SGD", "SGD (S$) - Singapore Dollar"),
+        ("AED", "AED (AED) - UAE Dirham"),
+        ("JPY", "JPY (¥) - Japanese Yen"),
+    ]
+
+    stats = {
+        "invoice_count": invoice_count,
+        "client_count": client_count,
+        "payment_count": payment_count,
+        "items_count": items_count,
+        "db_size_kb": db_size_kb,
+        "db_path": db.DB_PATH,
+    }
+
+    return render_template("settings.html", profile=profile, currencies=currencies, stats=stats)
+
+
+@app.route("/settings/profile", methods=["POST"])
+def settings_update_profile():
+    conn = db.get_connection()
+    conn.execute(
+        "UPDATE company_profile SET company_name = ?, tagline = ?, email = ?, phone = ?, "
+        "address = ?, currency = ?, default_tax_rate = ?, invoice_prefix = ?, default_notes = ? "
+        "WHERE id = 1",
+        (
+            request.form["company_name"].strip(),
+            request.form.get("tagline", "").strip(),
+            request.form.get("email", "").strip(),
+            request.form.get("phone", "").strip(),
+            request.form.get("address", "").strip(),
+            request.form.get("currency", "INR"),
+            float(request.form.get("default_tax_rate") or 0),
+            request.form.get("invoice_prefix", "INV").strip() or "INV",
+            request.form.get("default_notes", "").strip(),
+        ),
+    )
+    conn.commit()
+    conn.close()
+    flash("Company profile & invoice defaults updated successfully.", "success")
+    return redirect(url_for("settings"))
+
+
+@app.route("/settings/delete-all-invoices", methods=["POST"])
+def settings_delete_all_invoices():
+    conn = db.get_connection()
+    try:
+        conn.execute("DELETE FROM payments")
+        conn.execute("DELETE FROM invoice_items")
+        conn.execute("DELETE FROM invoices")
+        # Reset sqlite autoincrement sequence for deleted tables
+        conn.execute("DELETE FROM sqlite_sequence WHERE name IN ('invoices', 'invoice_items', 'payments')")
+        conn.commit()
+        flash("All invoices, line items, and payment history have been deleted.", "success")
+    except Exception as e:
+        conn.rollback()
+        flash(f"Error deleting invoices: {str(e)}", "error")
+    finally:
+        conn.close()
+    return redirect(url_for("settings"))
+
+
+@app.route("/settings/reset-database", methods=["POST"])
+def settings_reset_database():
+    action = request.form.get("action", "reseed")
+    conn = db.get_connection()
+    try:
+        conn.execute("DELETE FROM payments")
+        conn.execute("DELETE FROM invoice_items")
+        conn.execute("DELETE FROM invoices")
+        conn.execute("DELETE FROM clients")
+        conn.execute("DELETE FROM sqlite_sequence WHERE name IN ('clients', 'invoices', 'invoice_items', 'payments')")
+        conn.commit()
+
+        if action == "reseed":
+            db._seed_sample_data(conn)
+            flash("Database reset complete! Initial sample clients and invoices restored.", "success")
+        else:
+            flash("Database factory reset complete! All clients and invoices cleared.", "success")
+    except Exception as e:
+        conn.rollback()
+        flash(f"Error resetting database: {str(e)}", "error")
+    finally:
+        conn.close()
+    return redirect(url_for("settings"))
+
+
+@app.route("/settings/export-data")
+def settings_export_data():
+    conn = db.get_connection()
+    company = dict(conn.execute("SELECT * FROM company_profile WHERE id = 1").fetchone())
+    clients = [dict(r) for r in conn.execute("SELECT * FROM clients").fetchall()]
+    invoices = [dict(r) for r in conn.execute("SELECT * FROM invoices").fetchall()]
+    items = [dict(r) for r in conn.execute("SELECT * FROM invoice_items").fetchall()]
+    payments = [dict(r) for r in conn.execute("SELECT * FROM payments").fetchall()]
+    conn.close()
+
+    export_payload = {
+        "exported_at": datetime.now().isoformat(),
+        "company_profile": company,
+        "clients": clients,
+        "invoices": invoices,
+        "invoice_items": items,
+        "payments": payments,
+    }
+
+    json_data = json.dumps(export_payload, indent=2)
+    filename = f"billing_backup_{date.today().isoformat()}.json"
+
+    return Response(
+        json_data,
+        mimetype="application/json",
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
+    )
+
+
+# ---------------------------------------------------------------------------
 # Small JSON endpoint for live totals preview while building an invoice
 # ---------------------------------------------------------------------------
 
@@ -439,3 +599,4 @@ def api_calc_totals():
 if __name__ == "__main__":
     db.init_db()
     app.run(debug=True, port=5050)
+

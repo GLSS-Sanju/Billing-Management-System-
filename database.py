@@ -61,13 +61,16 @@ CREATE TABLE IF NOT EXISTS payments (
 );
 
 CREATE TABLE IF NOT EXISTS company_profile (
-    id           INTEGER PRIMARY KEY CHECK (id = 1),
-    company_name TEXT NOT NULL DEFAULT 'SPVM³ Tech Solution',
-    tagline      TEXT DEFAULT 'Billing Management System',
-    email        TEXT,
-    phone        TEXT,
-    address      TEXT,
-    currency     TEXT NOT NULL DEFAULT 'INR'
+    id               INTEGER PRIMARY KEY CHECK (id = 1),
+    company_name     TEXT NOT NULL DEFAULT 'SPVM³ Tech Solution',
+    tagline          TEXT DEFAULT 'Billing Management System',
+    email            TEXT,
+    phone            TEXT,
+    address          TEXT,
+    currency         TEXT NOT NULL DEFAULT 'INR',
+    default_tax_rate REAL NOT NULL DEFAULT 18,
+    invoice_prefix   TEXT NOT NULL DEFAULT 'INV',
+    default_notes    TEXT DEFAULT ''
 );
 """
 
@@ -75,9 +78,19 @@ CREATE TABLE IF NOT EXISTS company_profile (
 def init_db():
     conn = get_connection()
     conn.executescript(SCHEMA)
+
+    # Auto-migration for company_profile columns if upgraded from earlier schema
+    columns = [row["name"] for row in conn.execute("PRAGMA table_info(company_profile)").fetchall()]
+    if "default_tax_rate" not in columns:
+        conn.execute("ALTER TABLE company_profile ADD COLUMN default_tax_rate REAL NOT NULL DEFAULT 18")
+    if "invoice_prefix" not in columns:
+        conn.execute("ALTER TABLE company_profile ADD COLUMN invoice_prefix TEXT NOT NULL DEFAULT 'INV'")
+    if "default_notes" not in columns:
+        conn.execute("ALTER TABLE company_profile ADD COLUMN default_notes TEXT DEFAULT ''")
+
     conn.execute(
-        "INSERT OR IGNORE INTO company_profile (id, company_name, tagline, currency) "
-        "VALUES (1, 'SPVM³ Tech Solution', 'Billing Management System', 'INR')"
+        "INSERT OR IGNORE INTO company_profile (id, company_name, tagline, currency, default_tax_rate, invoice_prefix, default_notes) "
+        "VALUES (1, 'SPVM³ Tech Solution', 'Billing Management System', 'INR', 18, 'INV', '')"
     )
     conn.commit()
 
