@@ -96,7 +96,11 @@ def init_db():
 
     conn.execute(
         "INSERT OR IGNORE INTO company_profile (id, company_name, tagline, currency, default_tax_rate, invoice_prefix, default_notes) "
-        "VALUES (1, 'SPVM³ Tech Solution', 'Billing Management System', 'INR', 18, 'INV', '')"
+        "VALUES (1, 'SPVM³ Tech Solution', 'Web & Mobile Apps · AI · Cybersecurity · Networking', 'INR', 18, 'INV', 'BY Sanjay GL — Thank you for your business!')"
+    )
+    conn.execute(
+        "UPDATE company_profile SET tagline = 'Web & Mobile Apps · AI · Cybersecurity · Networking' "
+        "WHERE id = 1 AND (tagline IS NULL OR tagline = 'Billing Management System')"
     )
     conn.commit()
 

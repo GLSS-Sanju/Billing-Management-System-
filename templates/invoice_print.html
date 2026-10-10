@@ -42,9 +42,13 @@
 <button class="no-print" onclick="window.print()" style="float:right; margin-bottom:16px; padding:8px 16px; background:#1f3a93; color:#fff; border:none; border-radius:6px; cursor:pointer;">Print / Save as PDF</button>
 
 <div class="print-header">
-  <div>
-    <h1>{{ company.company_name }}</h1>
-    <div class="tag">{{ company.tagline }}</div>
+  <div style="display:flex; align-items:center; gap:16px;">
+    <img src="{{ url_for('static', filename='images/logo.png') }}" alt="SPVM³ Tech Solution Logo" style="height: 68px; width: auto; object-fit: contain;">
+    <div>
+      <h1>{{ company.company_name }}</h1>
+      <div class="tag">{{ company.tagline }}</div>
+      <div style="font-size:11px; color:#2563eb; font-weight:700; letter-spacing:0.5px; margin-top:2px;">BY SANJAY GL</div>
+    </div>
   </div>
   <div class="invoice-title">
     <h2>INVOICE</h2>
