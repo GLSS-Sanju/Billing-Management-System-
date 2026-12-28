@@ -68,7 +68,7 @@ CREATE TABLE IF NOT EXISTS payments (
 
 CREATE TABLE IF NOT EXISTS company_profile (
     id               INTEGER PRIMARY KEY CHECK (id = 1),
-    company_name     TEXT NOT NULL DEFAULT 'SPVM³ Tech Solution',
+    company_name     TEXT NOT NULL DEFAULT 'Billing Management System',
     tagline          TEXT DEFAULT 'Billing Management System',
     email            TEXT,
     phone            TEXT,
@@ -96,7 +96,7 @@ def init_db():
 
     conn.execute(
         "INSERT OR IGNORE INTO company_profile (id, company_name, tagline, currency, default_tax_rate, invoice_prefix, default_notes) "
-        "VALUES (1, 'SPVM³ Tech Solution', 'Web & Mobile Apps · AI · Cybersecurity · Networking', 'INR', 18, 'INV', 'BY Sanjay GL — Thank you for your business!')"
+        "VALUES (1, 'Billing Management System', 'Web & Mobile Apps · AI · Cybersecurity · Networking', 'INR', 18, 'INV', 'BY Sanjay GL — Thank you for your business!')"
     )
     conn.execute(
         "UPDATE company_profile SET tagline = 'Web & Mobile Apps · AI · Cybersecurity · Networking' "

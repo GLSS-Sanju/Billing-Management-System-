@@ -1,5 +1,5 @@
 """
-SPVM3 Tech Solution — Billing Management System
+Billing Management System
 Invoice generation and record tracking for small business operations.
 
 Stack: Flask (Python) + SQLite + vanilla HTML/CSS/JS
@@ -13,7 +13,7 @@ from flask import Flask, render_template, request, redirect, url_for, flash, jso
 import database as db
 
 app = Flask(__name__)
-app.secret_key = "spvm3-billing-dev-secret"  # replace with an env var in production
+app.secret_key = "billing-dev-secret"  # replace with an env var in production
 
 
 # ---------------------------------------------------------------------------
